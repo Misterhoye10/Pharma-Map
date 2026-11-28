@@ -110,6 +110,10 @@ async function main() {
       { headers },
     ).then((r) => r.json());
     assert.ok(recs.data.length >= 3);
+    assert.ok('unit' in recs.data[0]);
+    assert.ok('nearExpiryQuantity' in recs.data[0]);
+    assert.ok('needsReview' in recs.data[0]);
+    assert.ok('openRequests' in recs.data[0]);
 
     const poRes = await fetch(`${base}/api/v1/procurement/requests`, {
       method: 'POST',
@@ -124,19 +128,29 @@ async function main() {
     assert.equal(poRes.status, 201);
     const createdPo = (await poRes.json()).data;
     createdIds.poId = createdPo.id;
+    assert.deepEqual(createdPo.nextStatuses, ['approved', 'rejected', 'deferred']);
 
     const poPatch = await fetch(`${base}/api/v1/procurement/${createdPo.id}/status`, {
       method: 'PATCH',
       headers,
-      body: JSON.stringify({ status: 'approved', quantity: 180 }),
+      body: JSON.stringify({ status: 'approved', quantity: 180, note: 'Approved in smoke test' }),
     });
     assert.equal(poPatch.status, 200);
+    const approvedPo = (await poPatch.json()).data;
+    assert.equal(approvedPo.quantity, 180);
+    assert.deepEqual(approvedPo.nextStatuses, ['ordered']);
 
-    // 7. Public discovery + appointment booking + 10Alytics dataset analytics
+    // 7. Public discovery (verify distanceKm omitted when coords omitted) + appointment booking + dataset analytics
+    const discoveryNoCoords = await fetch(`${base}/api/v1/discovery/facilities`).then((r) =>
+      r.json(),
+    );
+    assert.equal(discoveryNoCoords.data[0].distanceKm, undefined);
+
     const discovery = await fetch(`${base}/api/v1/discovery/facilities?lat=6.55&lng=3.35`).then(
       (r) => r.json(),
     );
     assert.ok(discovery.data.length >= 2);
+    assert.equal(typeof discovery.data[0].distanceKm, 'number');
 
     const slots = await fetch(`${base}/api/v1/appointment-slots`).then((r) => r.json());
     assert.ok(slots.data.length >= 1);

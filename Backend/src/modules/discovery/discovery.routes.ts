@@ -102,7 +102,7 @@ discoveryRouter.get('/facilities', async (req, res, next) => {
       const distanceKm =
         hasCoords && facility.latitude !== null && facility.longitude !== null
           ? haversineDistanceKm(lat!, lng!, facility.latitude, facility.longitude)
-          : null;
+          : undefined;
 
       return {
         facilityId: facility.id,
@@ -113,7 +113,7 @@ discoveryRouter.get('/facilities', async (req, res, next) => {
         phone: facility.phone,
         latitude: facility.latitude,
         longitude: facility.longitude,
-        distanceKm,
+        ...(distanceKm !== undefined ? { distanceKm } : {}),
         availability,
         lastUpdatedAt: lastUpdated.toISOString(),
         isStale,
@@ -122,7 +122,7 @@ discoveryRouter.get('/facilities', async (req, res, next) => {
     });
 
     results.sort((a, b) => {
-      if (a.distanceKm !== null && b.distanceKm !== null) {
+      if (a.distanceKm !== undefined && b.distanceKm !== undefined) {
         return a.distanceKm - b.distanceKm;
       }
       return a.name.localeCompare(b.name);

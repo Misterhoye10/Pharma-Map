@@ -18,3 +18,18 @@ export const errorBox = (message) => html`
     <p class="mb-3">${message}</p>
     <button type="button" class="btn" data-retry>Try again</button>
   </div>`;
+
+const BADGES = {
+  available: ['Available', 'bg-teal-100 text-brand-dark'],
+  expiring: ['Expiring soon', 'bg-amber-100 text-warning'],
+  expired: ['Expired', 'bg-red-100 text-danger'],
+  depleted: ['Depleted', 'bg-slate-200 text-slate-700'],
+  quarantined: ['Quarantined', 'bg-red-100 text-danger'],
+};
+
+// The words carry the meaning; colour only supports them.
+export function statusBadge({ status, daysToExpiry }) {
+  const key = status === 'available' && daysToExpiry <= 90 ? 'expiring' : status;
+  const [label, classes] = BADGES[key] ?? [status, 'bg-slate-200 text-slate-700'];
+  return html`<span class="inline-block rounded-full px-2 py-1 text-xs font-semibold ${classes}">${label}</span>`;
+}

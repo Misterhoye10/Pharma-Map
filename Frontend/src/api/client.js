@@ -7,9 +7,9 @@ const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false';
 const BASE_URL = import.meta.env.VITE_API_URL ?? '/api/v1';
 
 async function send(method, path, body) {
-  if (USE_MOCKS) return (await mockRequest(method, path, body)).data;
-
   const token = getToken();
+  if (USE_MOCKS) return (await mockRequest(method, path, body, token)).data;
+
   let response;
   try {
     response = await fetch(BASE_URL + path, {
@@ -48,9 +48,19 @@ async function request(method, path, body) {
 const query = (params) => new URLSearchParams(params).toString();
 
 export const api = {
+  getRecommendations: (facilityId) => request('GET', `/procurement/recommendations?${query({ facilityId })}`),
+  getRequests: (facilityId) => request('GET', `/procurement/requests?${query({ facilityId })}`),
+  createRequest: (body) => request('POST', '/procurement/requests', body),
+  updateRequest: (id, body) => request('PATCH', `/procurement/${encodeURIComponent(id)}/status`, body),
+  findMedicines: (search) => request('GET', `/discovery/medicines?${query({ search })}`),
+  findFacilities: (params) => request('GET', `/discovery/facilities?${query(params)}`),
   login: (credentials) => request('POST', '/auth/login', credentials),
   getAlerts: (facilityId) => request('GET', `/inventory/alerts?${query({ facilityId })}`),
   getMedicines: (search = '') => request('GET', `/medicines?${query({ search })}`),
   createMedicine: (medicine) => request('POST', '/medicines', medicine),
   createBatch: (batch) => request('POST', '/inventory/batches', batch),
+  getInventory: (facilityId) => request('GET', `/inventory?${query({ facilityId })}`),
+  getBatch: (id) => request('GET', `/inventory/batches/${encodeURIComponent(id)}`),
+  createTransaction: (batchId, transaction) =>
+    request('POST', `/inventory/batches/${encodeURIComponent(batchId)}/transactions`, transaction),
 };

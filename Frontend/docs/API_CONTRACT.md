@@ -42,3 +42,21 @@ expiring: [{batchId,batchNumber,medicineName,quantity,expiryDate,daysToExpiry}],
 - Order status: pending, approved, rejected, deferred, ordered, partially_received, received
 - Appointment status: pending, confirmed, cancelled, completed, no_show
 - availability: in_stock, low_stock, out_of_stock, unconfirmed
+
+## Stage 2 shapes (proposed)
+Batch: `{ id, facilityId, medicineId, medicineName, unit, batchNumber, quantity, usableQuantity, expiryDate, daysToExpiry, status, unitCost? }`
+Transaction: `{ id, batchId, type, quantityDelta, reason, reference, actor, createdAt }`
+Alert batches also carry `value` (quantity x unitCost, or null).
+
+Server rules the screens assume: reason required on every change; quantity never below 0; no receive, dispense
+or transfer on expired batches; `actor` comes from the token, never from the request body.
+
+## Stage 3 notes (proposed)
+Recommendations also carry: unit, reorderPoint, daysOfStock, nearExpiryQuantity, needsReview, openRequests.
+Consumption = dispensed units in the last 30 days / 30. null means insufficient data.
+Incoming = unreceived quantity on ordered and partially_received orders.
+PurchaseOrder: `{ id, facilityId, medicineId, medicineName, unit, quantity, receivedQuantity, supplier, status, expectedDate?, note, nextStatuses[] }` (one medicine per order in the MVP).
+PATCH body: `{ status, quantity? (on approval), receivedQuantity? (this delivery only), note? (required to reject or defer) }`
+Marking an order received does NOT create stock: staff record the batch with POST /inventory/batches.
+Discovery is public, also accepts `type=`, and returns no quantities. phone may be null. isStale = no update for 48 hours (confirm).
+Corrections (proposed, not built): transaction fields `correctsTransactionId`, `reviewStatus`.

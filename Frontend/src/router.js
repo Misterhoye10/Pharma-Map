@@ -1,26 +1,38 @@
 // Hash routing (#/inventory): the browser handles Back/Forward and hosting needs no extra setup.
-import { highlightLink } from './components/layout.js';
+import { renderHeader } from './components/layout.js';
+import { getUser } from './utils/session.js';
 import { dashboardPage } from './pages/dashboard.js';
+import { loginPage } from './pages/login.js';
+import { medicinesPage } from './pages/medicines.js';
+import { inventoryPage } from './pages/inventory.js';
 import { placeholderPage } from './pages/placeholder.js';
 
 const routes = {
-  '/dashboard': dashboardPage,
-  '/medicines': placeholderPage('Medicine catalogue', 'Stage 1'),
-  '/inventory': placeholderPage('Inventory', 'Stage 2'),
-  '/procurement': placeholderPage('Procurement review', 'Stage 3'),
-  '/search': placeholderPage('Find medicine', 'Stage 3'),
-  '/appointments': placeholderPage('Appointments', 'Stage 4'),
+  '/login': { page: loginPage, public: true },
+  '/dashboard': { page: dashboardPage },
+  '/medicines': { page: medicinesPage },
+  '/inventory': { page: inventoryPage },
+  '/procurement': { page: placeholderPage('Procurement review', 'Stage 3') },
+  '/search': { page: placeholderPage('Find medicine', 'Stage 3'), public: true },
+  '/appointments': { page: placeholderPage('Appointments', 'Stage 4') },
 };
+const notFound = { page: placeholderPage('Page not found', 'no stage: check the address'), public: true };
 
 function showCurrentPage() {
-  const path = location.hash.slice(1) || '/dashboard';
-  const page = Object.hasOwn(routes, path) ? routes[path] : placeholderPage('Page not found', 'no stage: check the address');
+  const [path, queryString] = (location.hash.slice(1) || '/dashboard').split('?');
+  const route = Object.hasOwn(routes, path) ? routes[path] : notFound;
+
+  // Convenience only: real protection is the backend rejecting requests.
+  if (!route.public && !getUser()) {
+    location.hash = '/login';
+    return;
+  }
 
   // A fresh container per visit, so a slow earlier page cannot overwrite the new one.
   const container = document.createElement('div');
   document.querySelector('#page').replaceChildren(container);
-  highlightLink(path);
-  page(container);
+  renderHeader(path, showCurrentPage);
+  route.page(container, new URLSearchParams(queryString));
   container.querySelector('h1')?.focus();
 }
 

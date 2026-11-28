@@ -1,4 +1,4 @@
-# Pharma Map frontend (Stage 0)
+# Pharma Map frontend (Stage 1)
 
 Needs Node.js 20.19+ or 22.12+.
 
@@ -14,3 +14,5 @@ Needs Node.js 20.19+ or 22.12+.
     src/api/           client.js (real or mock), mock.js (fake backend)
     src/utils/html.js  escapes data before it reaches the page
     docs/API_CONTRACT.md   agree this with the backend partner
+
+Demo sign-in (mocks only): stock@demo.test / demo1234

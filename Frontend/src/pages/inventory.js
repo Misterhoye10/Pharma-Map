@@ -1,6 +1,7 @@
+import { can } from '../utils/permissions.js';
 import { api } from '../api/client.js';
 import { html, render } from '../utils/html.js';
-import { canEditStock, getFacility } from '../utils/session.js';
+import { getFacility } from '../utils/session.js';
 import { pageTitle, loading, errorBox, statusBadge } from '../components/ui.js';
 
 const FILTERS = [
@@ -56,7 +57,7 @@ export async function inventoryPage(el) {
         <label for="filter" class="mb-1 block text-sm font-medium">Show</label>
         <select id="filter" class="input">${FILTERS.map(([value, text]) => html`<option value="${value}">${text}</option>`)}</select>
       </div>
-      ${canEditStock() && html`<a class="btn" href="#/inventory/new">Receive stock</a>`}
+      ${can('stock.edit') && html`<a class="btn" href="#/inventory/new">Receive stock</a>`}
     </div>
     <section class="card" data-results aria-live="polite"></section>`]);
 

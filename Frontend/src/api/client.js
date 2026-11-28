@@ -47,20 +47,30 @@ async function request(method, path, body) {
 
 const query = (params) => new URLSearchParams(params).toString();
 
+// The backend returns 20 items unless asked; 100 is its maximum.
+const list = (path, params = {}) => request('GET', `${path}?${query({ ...params, pageSize: 100 })}`);
+
 export const api = {
   getRecommendations: (facilityId) => request('GET', `/procurement/recommendations?${query({ facilityId })}`),
-  getRequests: (facilityId) => request('GET', `/procurement/requests?${query({ facilityId })}`),
+  getRequests: (facilityId) => list('/procurement/requests', { facilityId }),
   createRequest: (body) => request('POST', '/procurement/requests', body),
   updateRequest: (id, body) => request('PATCH', `/procurement/${encodeURIComponent(id)}/status`, body),
-  findMedicines: (search) => request('GET', `/discovery/medicines?${query({ search })}`),
+  findMedicines: (search) => list('/discovery/medicines', { search }),
   findFacilities: (params) => request('GET', `/discovery/facilities?${query(params)}`),
   login: (credentials) => request('POST', '/auth/login', credentials),
   getAlerts: (facilityId) => request('GET', `/inventory/alerts?${query({ facilityId })}`),
-  getMedicines: (search = '') => request('GET', `/medicines?${query({ search })}`),
+  getMedicines: (search = '') => list('/medicines', { search }),
   createMedicine: (medicine) => request('POST', '/medicines', medicine),
   createBatch: (batch) => request('POST', '/inventory/batches', batch),
-  getInventory: (facilityId) => request('GET', `/inventory?${query({ facilityId })}`),
+  getInventory: (facilityId) => list('/inventory', { facilityId }),
   getBatch: (id) => request('GET', `/inventory/batches/${encodeURIComponent(id)}`),
-  createTransaction: (batchId, transaction) =>
-    request('POST', `/inventory/batches/${encodeURIComponent(batchId)}/transactions`, transaction),
+  async createTransaction(batchId, transaction) {
+    try {
+      return await request('POST', `/inventory/batches/${encodeURIComponent(batchId)}/transactions`, transaction);
+    } catch (error) {
+      // The server calls it quantityDelta; our form field is called quantity.
+      if (error.fields?.quantityDelta) error.fields.quantity = error.fields.quantityDelta;
+      throw error;
+    }
+  },
 };

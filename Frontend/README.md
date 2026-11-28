@@ -1,4 +1,4 @@
-# Pharma Map frontend (Stage 3)
+# Pharma Map frontend (Stage 4)
 
 Needs Node.js 20.19+ or 22.12+.
 
@@ -16,3 +16,12 @@ Needs Node.js 20.19+ or 22.12+.
     docs/API_CONTRACT.md   agree this with the backend partner
 
 Demo sign-in (mocks only): stock@demo.test / demo1234
+
+## Use the real backend
+Create `Frontend/.env.local`, then restart `npm run dev`:
+
+    VITE_USE_MOCKS=false
+    VITE_API_URL=http://localhost:4000/api/v1
+
+Demo logins for the real backend are listed in `../Backend/README.md`.
+Who can see what: `src/utils/permissions.js`.

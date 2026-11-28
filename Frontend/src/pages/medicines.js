@@ -1,6 +1,6 @@
+import { can } from '../utils/permissions.js';
 import { api } from '../api/client.js';
 import { html, render } from '../utils/html.js';
-import { canEditStock } from '../utils/session.js';
 import { pageTitle, loading, errorBox } from '../components/ui.js';
 import { field, formMessage, onSubmit } from '../components/form.js';
 
@@ -10,20 +10,20 @@ const row = (m) => html`
       <p class="font-medium">${m.genericName} ${m.strength}</p>
       <p class="text-sm text-slate-600">${m.brand || 'No brand'} · ${m.dosageForm} · unit: ${m.unit}</p>
     </div>
-    ${canEditStock() && html`
+    ${can('stock.edit') && html`
       <a class="text-sm font-medium text-brand underline" href="#/inventory/new?medicineId=${encodeURIComponent(m.id)}">Add batch</a>`}
   </li>`;
 
 export function medicinesPage(el) {
   render(el, html`
     ${pageTitle('Medicine catalogue', 'Search before you add, to avoid duplicates')}
-    <div class="grid items-start gap-4 ${canEditStock() ? 'md:grid-cols-[2fr_1fr]' : ''}">
+    <div class="grid items-start gap-4 ${can('medicines.add') ? 'md:grid-cols-[2fr_1fr]' : ''}">
       <section class="card">
         <label for="search" class="mb-1 block text-sm font-medium">Search by name, brand or strength</label>
         <input id="search" type="search" class="input" />
         <div data-results class="mt-2"></div>
       </section>
-      ${canEditStock() && html`
+      ${can('medicines.add') && html`
         <form class="card space-y-3">
           <h2 class="font-semibold">Add a medicine</h2>
           ${field('genericName', 'Generic name')}

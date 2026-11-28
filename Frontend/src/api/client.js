@@ -48,6 +48,12 @@ async function request(method, path, body) {
 const query = (params) => new URLSearchParams(params).toString();
 
 export const api = {
+  getRecommendations: (facilityId) => request('GET', `/procurement/recommendations?${query({ facilityId })}`),
+  getRequests: (facilityId) => request('GET', `/procurement/requests?${query({ facilityId })}`),
+  createRequest: (body) => request('POST', '/procurement/requests', body),
+  updateRequest: (id, body) => request('PATCH', `/procurement/${encodeURIComponent(id)}/status`, body),
+  findMedicines: (search) => request('GET', `/discovery/medicines?${query({ search })}`),
+  findFacilities: (params) => request('GET', `/discovery/facilities?${query(params)}`),
   login: (credentials) => request('POST', '/auth/login', credentials),
   getAlerts: (facilityId) => request('GET', `/inventory/alerts?${query({ facilityId })}`),
   getMedicines: (search = '') => request('GET', `/medicines?${query({ search })}`),

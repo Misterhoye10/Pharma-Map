@@ -1,12 +1,12 @@
 import { html } from '../utils/html.js';
 
-export const field = (name, label, { type = 'text', required = true, min, step, autocomplete = 'off' } = {}) => html`
+export const field = (name, label, { type = 'text', required = true, min, step, autocomplete = 'off', value, id = name } = {}) => html`
   <div>
-    <label for="${name}" class="mb-1 block text-sm font-medium">${label}</label>
-    <input id="${name}" name="${name}" type="${type}" class="input" autocomplete="${autocomplete}"
-      ${required && html`required`} ${min !== undefined && html`min="${min}"`} ${step && html`step="${step}"`}
-      aria-describedby="${name}-error" />
-    <p id="${name}-error" data-error="${name}" class="mt-1 text-sm text-danger"></p>
+    <label for="${id}" class="mb-1 block text-sm font-medium">${label}</label>
+    <input id="${id}" name="${name}" type="${type}" class="input" autocomplete="${autocomplete}"
+      ${required && html`required`} ${min !== undefined && html`min="${min}"`} ${step && html`step="${step}"`} ${value !== undefined && html`value="${value}"`}
+      aria-describedby="${id}-error" />
+    <p id="${id}-error" data-error="${name}" class="mt-1 text-sm text-danger"></p>
   </div>`;
 
 export const formMessage = () => html`<p data-message role="status" class="font-medium"></p>`;

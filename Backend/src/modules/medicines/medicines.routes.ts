@@ -2,10 +2,12 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma.js';
 import { ok, okList, parsePagination } from '../../lib/response.js';
-import { ConflictError } from '../../lib/errors.js';
+import { ConflictError, ForbiddenError } from '../../lib/errors.js';
 import { requireAuth } from '../../middleware/auth.js';
 
 export const medicinesRouter = Router();
+
+const CATALOGUE_WRITE_ROLES = ['admin', 'facility_manager', 'stock_officer'] as const;
 
 const optionalNonEmpty = z
   .string()
@@ -56,6 +58,17 @@ medicinesRouter.get('/', requireAuth, async (req, res, next) => {
 
 medicinesRouter.post('/', requireAuth, async (req, res, next) => {
   try {
+    const canWriteCatalogue =
+      req.user!.globalRole === 'admin' ||
+      req.user!.facilities.some((f) =>
+        (CATALOGUE_WRITE_ROLES as readonly string[]).includes(f.role),
+      );
+    if (!canWriteCatalogue) {
+      throw new ForbiddenError(
+        'Only stock officers, facility managers, or admins can add medicines to the catalogue',
+      );
+    }
+
     const input = createMedicineSchema.parse(req.body);
 
     const duplicate = await prisma.medicine.findFirst({

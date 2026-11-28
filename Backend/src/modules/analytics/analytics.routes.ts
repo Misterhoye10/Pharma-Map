@@ -12,11 +12,19 @@ import { requireAuth, resolveAuthorizedFacility } from '../../middleware/auth.js
 
 export const analyticsRouter = Router();
 
+const INVENTORY_ANALYTICS_ROLES = [
+  'admin',
+  'facility_manager',
+  'stock_officer',
+  'procurement_officer',
+] as const;
+
 analyticsRouter.get('/stock', requireAuth, async (req, res, next) => {
   try {
     const facilityId = resolveAuthorizedFacility(
       req,
       typeof req.query.facilityId === 'string' ? req.query.facilityId : undefined,
+      [...INVENTORY_ANALYTICS_ROLES],
     );
     const now = new Date();
 
@@ -75,6 +83,7 @@ analyticsRouter.get('/waste', requireAuth, async (req, res, next) => {
     const facilityId = resolveAuthorizedFacility(
       req,
       typeof req.query.facilityId === 'string' ? req.query.facilityId : undefined,
+      [...INVENTORY_ANALYTICS_ROLES],
     );
     const now = new Date();
 
@@ -136,6 +145,7 @@ analyticsRouter.get('/shortages', requireAuth, async (req, res, next) => {
     const facilityId = resolveAuthorizedFacility(
       req,
       typeof req.query.facilityId === 'string' ? req.query.facilityId : undefined,
+      [...INVENTORY_ANALYTICS_ROLES],
     );
     const now = new Date();
 

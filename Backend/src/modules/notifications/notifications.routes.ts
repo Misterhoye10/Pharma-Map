@@ -13,7 +13,7 @@ const testNotificationSchema = z.object({
   template: z.string().trim().default('demo_test'),
 });
 
-notificationsRouter.get('/', requireAuth, async (req, res, next) => {
+notificationsRouter.get('/', requireAuth, requireGlobalRole(['admin']), async (req, res, next) => {
   try {
     const { page, pageSize, skip } = parsePagination(req.query as Record<string, unknown>);
     const [items, total] = await Promise.all([

@@ -16,6 +16,12 @@ import { requireAuth, resolveAuthorizedFacility } from '../../middleware/auth.js
 export const procurementRouter = Router();
 
 const PROCUREMENT_ROLES = ['admin', 'facility_manager', 'procurement_officer'] as const;
+const PROCUREMENT_VIEW_ROLES = [
+  'admin',
+  'facility_manager',
+  'procurement_officer',
+  'stock_officer',
+] as const;
 
 const NEXT_STATUSES: Record<OrderStatus, OrderStatus[]> = {
   pending: ['approved', 'rejected', 'deferred'],
@@ -139,6 +145,7 @@ procurementRouter.get('/recommendations', requireAuth, async (req, res, next) =>
     const facilityId = resolveAuthorizedFacility(
       req,
       typeof req.query.facilityId === 'string' ? req.query.facilityId : undefined,
+      [...PROCUREMENT_VIEW_ROLES],
     );
     const periodDays = 30;
     const now = new Date();
@@ -294,6 +301,7 @@ procurementRouter.get('/requests', requireAuth, async (req, res, next) => {
     const facilityId = resolveAuthorizedFacility(
       req,
       typeof req.query.facilityId === 'string' ? req.query.facilityId : undefined,
+      [...PROCUREMENT_VIEW_ROLES],
     );
     const { page, pageSize, skip } = parsePagination(req.query as Record<string, unknown>);
 

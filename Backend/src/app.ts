@@ -16,6 +16,7 @@ import { procurementRouter } from './modules/procurement/procurement.routes.js';
 
 export function createApp() {
   const app = express();
+  app.set('trust proxy', 1);
 
   app.use(helmet());
   app.use(
@@ -35,8 +36,35 @@ export function createApp() {
     }),
   );
 
+  app.get('/', (_req, res) => {
+    res.json({
+      status: 'ok',
+      service: 'pharma-map-backend',
+      apiBase: '/api/v1',
+      health: '/health',
+    });
+  });
+
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok', service: 'pharma-map-backend', timestamp: new Date().toISOString() });
+  });
+
+  app.get('/api/v1', (_req, res) => {
+    res.json({
+      data: {
+        service: 'pharma-map-backend',
+        status: 'ok',
+        endpoints: [
+          '/auth/login',
+          '/medicines',
+          '/inventory/alerts',
+          '/procurement/recommendations',
+          '/discovery/facilities',
+          '/appointment-slots',
+          '/analytics/system-strain',
+        ],
+      },
+    });
   });
 
   app.use('/api/v1/auth', authRouter);

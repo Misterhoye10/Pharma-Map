@@ -1,0 +1,44 @@
+# Pharma Map API contract (v0, PROPOSED: backend partner to confirm)
+
+Base: `/api/v1`. JSON. camelCase. Dates `YYYY-MM-DD`; timestamps ISO 8601 UTC.
+Auth: `Authorization: Bearer <token>`. The server derives permitted facilities from the token.
+
+## Envelopes
+Success: `{ "data": ..., "meta": { "page": 1, "pageSize": 20, "total": 0 } }` (meta on lists only)
+Error: `{ "error": { "code": "VALIDATION_ERROR", "message": "...", "fields": { "quantity": "Must be above 0" } } }`
+
+## Endpoints (NEW = not in the PRD)
+| Stage | Method and path | Request | `data` |
+|---|---|---|---|
+| 1 | POST /auth/login | email, password | token, user{id,name,facilities[{facilityId,name,role}]} |
+| 1 | GET /auth/me | | user |
+| 1 | GET /medicines?search= | | Medicine[] |
+| 1 | POST /medicines | genericName, brand, strength, dosageForm, unit, productCode? | Medicine |
+| 1 | POST /inventory/batches | facilityId, medicineId, batchNumber, quantity, expiryDate, unitCost? | Batch |
+| 2 | GET /inventory?facilityId= | | Batch[] (with medicineName, status, usableQuantity) |
+| 2 | NEW GET /inventory/batches/:id | | Batch + transactions[] |
+| 2 | POST /inventory/batches/:id/transactions | type, quantityDelta, reason, reference? | Transaction + updated Batch |
+| 0 | GET /inventory/alerts?facilityId= | | see below |
+| 3 | GET /procurement/recommendations?facilityId= | | medicineId, name, usableStock, minStock, targetStock, incomingQuantity, averageDailyConsumption (null if unknown), suggestedQuantity, explanation |
+| 3 | NEW GET /procurement/requests?facilityId= | | PurchaseOrder[] |
+| 3 | POST /procurement/requests | facilityId, medicineId, quantity, supplier, expectedDate? | PurchaseOrder |
+| 3 | PATCH /procurement/:id/status | status, quantity?, receivedQuantity? | PurchaseOrder |
+| 3 | GET /discovery/medicines?search= | | Medicine[] (public) |
+| 3 | GET /discovery/facilities?medicineId=&lat=&lng= | | facilityId, name, type, address, phone (NEW), distanceKm?, availability, lastUpdatedAt, isStale |
+| 4 | GET /appointment-slots?facilityId= | | Slot[] (with remaining) |
+| 4 | POST /appointment-slots | facilityId, providerId, service, startsAt, endsAt, capacity | Slot |
+| 4 | POST /appointments | slotId, patientName, patientPhone | reference, status |
+| 4 | NEW GET /appointments?facilityId=&date= | | Appointment[] |
+| 4 | PATCH /appointments/:id/status | status | Appointment |
+
+## GET /inventory/alerts
+`{ trackedMedicines, lowStock: [{medicineId,name,unit,minStock,usableQuantity}],
+expiring: [{batchId,batchNumber,medicineName,quantity,expiryDate,daysToExpiry}], expired: [same], lastUpdatedAt }`
+
+## Proposed values (confirm)
+- Roles: admin, facility_manager, stock_officer, procurement_officer, provider (patients search and book without login)
+- Transaction types: received, dispensed, adjusted, damaged, expired, transferred
+- Batch status: available, quarantined, expired, depleted
+- Order status: pending, approved, rejected, deferred, ordered, partially_received, received
+- Appointment status: pending, confirmed, cancelled, completed, no_show
+- availability: in_stock, low_stock, out_of_stock, unconfirmed

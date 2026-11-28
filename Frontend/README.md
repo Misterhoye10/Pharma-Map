@@ -1,0 +1,16 @@
+# Pharma Map frontend (Stage 0)
+
+Needs Node.js 20.19+ or 22.12+.
+
+    npm install
+    npm run dev      # open the address it prints (usually http://localhost:5173)
+    npm run build    # production files go to dist/
+
+## Folder map
+    src/main.js        starts the app
+    src/router.js      address -> page
+    src/pages/         one file per screen
+    src/components/    reusable pieces
+    src/api/           client.js (real or mock), mock.js (fake backend)
+    src/utils/html.js  escapes data before it reaches the page
+    docs/API_CONTRACT.md   agree this with the backend partner

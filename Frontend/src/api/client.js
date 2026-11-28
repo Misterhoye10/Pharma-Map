@@ -1,29 +1,56 @@
 // Every page talks to the backend through this one file.
 import { mockRequest } from './mock.js';
+import { ApiError } from './errors.js';
+import { getToken, signOut } from '../utils/session.js';
 
 const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false';
 const BASE_URL = import.meta.env.VITE_API_URL ?? '/api/v1';
 
-async function request(method, path, body) {
+async function send(method, path, body) {
   if (USE_MOCKS) return (await mockRequest(method, path, body)).data;
 
-  const token = sessionStorage.getItem('token');
-  const response = await fetch(BASE_URL + path, {
-    method,
-    headers: {
-      ...(body && { 'Content-Type': 'application/json' }),
-      ...(token && { Authorization: `Bearer ${token}` }),
-    },
-    body: body && JSON.stringify(body),
-  });
+  const token = getToken();
+  let response;
+  try {
+    response = await fetch(BASE_URL + path, {
+      method,
+      headers: {
+        ...(body && { 'Content-Type': 'application/json' }),
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+      body: body && JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError('Cannot reach the server. Check your connection.');
+  }
 
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload) {
-    throw new Error(payload?.error?.message ?? `Request failed (${response.status})`);
+    throw new ApiError(payload?.error?.message ?? `Request failed (${response.status})`,
+      response.status, payload?.error?.fields);
   }
   return payload.data;
 }
 
+async function request(method, path, body) {
+  try {
+    return await send(method, path, body);
+  } catch (error) {
+    // An expired session sends the user back to the login page.
+    if (error.status === 401 && getToken()) {
+      signOut();
+      location.hash = '/login';
+    }
+    throw error;
+  }
+}
+
+const query = (params) => new URLSearchParams(params).toString();
+
 export const api = {
-  getAlerts: () => request('GET', '/inventory/alerts'),
+  login: (credentials) => request('POST', '/auth/login', credentials),
+  getAlerts: (facilityId) => request('GET', `/inventory/alerts?${query({ facilityId })}`),
+  getMedicines: (search = '') => request('GET', `/medicines?${query({ search })}`),
+  createMedicine: (medicine) => request('POST', '/medicines', medicine),
+  createBatch: (batch) => request('POST', '/inventory/batches', batch),
 };

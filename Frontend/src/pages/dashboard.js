@@ -1,5 +1,6 @@
 import { api } from '../api/client.js';
 import { html, render } from '../utils/html.js';
+import { getFacility } from '../utils/session.js';
 import { pageTitle, statCard, loading, errorBox } from '../components/ui.js';
 
 const list = (title, items, empty, row) => html`
@@ -11,11 +12,11 @@ const list = (title, items, empty, row) => html`
   </section>`;
 
 export async function dashboardPage(el) {
-  const header = pageTitle('Facility dashboard', 'Stock that needs attention');
+  const header = pageTitle('Facility dashboard', `Stock that needs attention at ${getFacility().name}`);
   render(el, [header, loading()]);
 
   try {
-    const data = await api.getAlerts();
+    const data = await api.getAlerts(getFacility().facilityId);
     render(el, [header, html`
       <div class="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
         ${statCard('Tracked medicines', data.trackedMedicines)}

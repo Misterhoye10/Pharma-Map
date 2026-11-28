@@ -119,7 +119,7 @@ npm run dev
   2. Run `npx prisma db push`, `npm run seed`, and `npm run seed:dataset` from `Backend/`.
 * **Backend (Render / Railway / Node Host):**
   * Root directory: `Backend`
-  * Build command: `npm install && npx prisma generate && npm run build`
+  * Build command: `npm install --include=dev && npx prisma generate && npm run build`
   * Start command: `npm start`
   * Environment variables: `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN=<your-frontend-url>`, `NODE_ENV=production`, `SMS_PROVIDER=demo`
 * **Frontend (Vercel / Netlify):**

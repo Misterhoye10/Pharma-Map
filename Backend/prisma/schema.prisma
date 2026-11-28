@@ -1,0 +1,456 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS (aligned with PRD v1.1 & API_CONTRACT.md)
+// ==========================================
+
+enum GlobalRole {
+  admin
+  verification_reviewer
+  user
+}
+
+enum FacilityRole {
+  admin
+  facility_manager
+  stock_officer
+  procurement_officer
+  provider
+}
+
+enum VerificationStatus {
+  pending
+  verified
+  rejected
+  suspended
+}
+
+enum UserStatus {
+  active
+  inactive
+  suspended
+}
+
+enum MembershipStatus {
+  active
+  invited
+  suspended
+}
+
+enum BatchStatus {
+  available
+  quarantined
+  expired
+  depleted
+}
+
+enum TransactionType {
+  received
+  dispensed
+  adjusted
+  damaged
+  expired
+  transferred
+}
+
+enum OrderStatus {
+  pending
+  approved
+  rejected
+  deferred
+  ordered
+  partially_received
+  received
+}
+
+enum SlotStatus {
+  open
+  closed
+  cancelled
+}
+
+enum AppointmentStatus {
+  pending
+  confirmed
+  cancelled
+  completed
+  no_show
+}
+
+enum NotificationChannel {
+  sms
+  demo_log
+}
+
+enum NotificationStatus {
+  queued
+  sent
+  demo_logged
+  failed
+}
+
+// ==========================================
+// CORE PHARMA MAP OPERATIONAL ENTITIES
+// ==========================================
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  phone        String?
+  passwordHash String
+  globalRole   GlobalRole @default(user)
+  status       UserStatus @default(active)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  memberships  FacilityMember[]
+  transactions InventoryTransaction[]
+  auditLogs    AuditLog[]
+  slots        AppointmentSlot[]      @relation("ProviderSlots")
+  poCreated    PurchaseOrder[]        @relation("POCreatedBy")
+  poReviewed   PurchaseOrder[]        @relation("POReviewedBy")
+}
+
+model Facility {
+  id                 String             @id @default(cuid())
+  name               String
+  type               String // e.g., pharmacy, clinic, hospital
+  address            String
+  country            String
+  region             String?
+  phone              String?
+  latitude           Float?
+  longitude          Float?
+  verificationStatus VerificationStatus @default(pending)
+  verificationNotes  String?
+  timezone           String             @default("UTC")
+  isSeedDemo         Boolean            @default(false)
+  lastInventoryAt    DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  members        FacilityMember[]
+  batches        InventoryBatch[]
+  stockPolicies  StockPolicy[]
+  purchaseOrders PurchaseOrder[]
+  slots          AppointmentSlot[]
+  auditLogs      AuditLog[]
+
+  @@index([verificationStatus])
+  @@index([country, region])
+}
+
+model FacilityMember {
+  id         String           @id @default(cuid())
+  userId     String
+  facilityId String
+  role       FacilityRole
+  status     MembershipStatus @default(active)
+  createdAt  DateTime         @default(now())
+  updatedAt  DateTime         @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  facility Facility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, facilityId])
+  @@index([facilityId, role])
+}
+
+model Medicine {
+  id          String   @id @default(cuid())
+  genericName String
+  brand       String?
+  strength    String
+  dosageForm  String
+  unit        String
+  productCode String?  @unique
+  isSeedDemo  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  batches       InventoryBatch[]
+  stockPolicies StockPolicy[]
+  poLines       PurchaseOrderLine[]
+
+  @@index([genericName])
+  @@index([brand])
+}
+
+model InventoryBatch {
+  id                  String      @id @default(cuid())
+  facilityId          String
+  medicineId          String
+  batchNumber         String
+  quantity            Int // Total physical quantity remaining in this batch
+  quarantinedQuantity Int         @default(0)
+  damagedQuantity     Int         @default(0)
+  reservedQuantity    Int         @default(0)
+  expiryDate          DateTime    @db.Date
+  unitCost            Float?
+  status              BatchStatus @default(available)
+  isSeedDemo          Boolean     @default(false)
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  facility     Facility               @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  medicine     Medicine               @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+  transactions InventoryTransaction[]
+
+  @@unique([facilityId, medicineId, batchNumber])
+  @@index([facilityId, expiryDate])
+  @@index([medicineId, status])
+}
+
+model InventoryTransaction {
+  id            String          @id @default(cuid())
+  batchId       String
+  actorId       String
+  type          TransactionType
+  quantityDelta Int // Positive for received/positive adjustments, negative for dispensed/damaged/expired/transferred
+  reason        String
+  reference     String?
+  createdAt     DateTime        @default(now())
+
+  batch InventoryBatch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  actor User           @relation(fields: [actorId], references: [id], onDelete: Restrict)
+
+  @@index([batchId, createdAt])
+  @@index([type, createdAt])
+}
+
+model StockPolicy {
+  id              String   @id @default(cuid())
+  facilityId      String
+  medicineId      String
+  minStock        Int
+  targetStock     Int
+  maxStock        Int
+  safetyStock     Int      @default(0)
+  leadTimeDays    Int      @default(7)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  facility Facility @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  medicine Medicine @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+
+  @@unique([facilityId, medicineId])
+}
+
+model PurchaseOrder {
+  id           String      @id @default(cuid())
+  facilityId   String
+  supplier     String
+  status       OrderStatus @default(pending)
+  expectedDate DateTime?   @db.Date
+  notes        String?
+  createdById  String
+  reviewedById String?
+  reviewedAt   DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  facility   Facility            @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  createdBy  User                @relation("POCreatedBy", fields: [createdById], references: [id])
+  reviewedBy User?               @relation("POReviewedBy", fields: [reviewedById], references: [id])
+  lines      PurchaseOrderLine[]
+
+  @@index([facilityId, status])
+}
+
+model PurchaseOrderLine {
+  id                String   @id @default(cuid())
+  purchaseOrderId   String
+  medicineId        String
+  requestedQuantity Int
+  approvedQuantity  Int?
+  receivedQuantity  Int      @default(0)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  purchaseOrder PurchaseOrder @relation(fields: [purchaseOrderId], references: [id], onDelete: Cascade)
+  medicine      Medicine      @relation(fields: [medicineId], references: [id], onDelete: Restrict)
+
+  @@index([purchaseOrderId])
+  @@index([medicineId])
+}
+
+model AppointmentSlot {
+  id         String     @id @default(cuid())
+  facilityId String
+  providerId String
+  service    String
+  startsAt   DateTime // Stored in UTC
+  endsAt     DateTime // Stored in UTC
+  capacity   Int        @default(1)
+  status     SlotStatus @default(open)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  facility     Facility      @relation(fields: [facilityId], references: [id], onDelete: Cascade)
+  provider     User          @relation("ProviderSlots", fields: [providerId], references: [id], onDelete: Restrict)
+  appointments Appointment[]
+
+  @@index([facilityId, startsAt])
+}
+
+model Appointment {
+  id               String            @id @default(cuid())
+  slotId           String
+  patientName      String
+  patientPhone     String
+  status           AppointmentStatus @default(confirmed)
+  bookingReference String            @unique
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  slot AppointmentSlot @relation(fields: [slotId], references: [id], onDelete: Cascade)
+
+  @@index([slotId, status])
+}
+
+model Notification {
+  id                String              @id @default(cuid())
+  recipient         String
+  channel           NotificationChannel @default(demo_log)
+  template          String
+  message           String
+  status            NotificationStatus  @default(demo_logged)
+  providerReference String?
+  metadata          Json?
+  sentAt            DateTime?
+  createdAt         DateTime            @default(now())
+
+  @@index([createdAt])
+  @@index([status])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  facilityId String?
+  action     String
+  entity     String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor    User?     @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  facility Facility? @relation(fields: [facilityId], references: [id], onDelete: SetNull)
+
+  @@index([facilityId, createdAt])
+  @@index([entity, entityId])
+}
+
+// ==========================================
+// 10ALYTICS CASE STUDY SYNTHETIC DATASET (2018-2024)
+// Explicitly marked synthetic; not real-world evidence.
+// ==========================================
+
+model DatasetCountry {
+  countryId          Int     @id @map("country_id")
+  iso3               String  @unique
+  countryName        String  @map("country_name")
+  whoRegion          String  @map("who_region")
+  incomeGroup        String  @map("income_group")
+  isOecdMember       Boolean @map("is_oecd_member")
+  isEuMember         Boolean @map("is_eu_member")
+  healthcareModel    String  @map("healthcare_model")
+  populationMillions Float   @map("population_millions")
+
+  healthSystems DatasetHealthSystem[]
+  performances  DatasetHealthPerformance[]
+  workforce     DatasetWorkforce[]
+
+  @@map("dataset_country")
+}
+
+model DatasetDate {
+  dateId           Int      @id @map("date_id")
+  quarterStartDate DateTime @map("quarter_start_date") @db.Date
+  quarterEndDate   DateTime @map("quarter_end_date") @db.Date
+  year             Int
+  quarter          Int
+  yearQuarter      String   @unique @map("year_quarter")
+  ukFiscalYear     String   @map("uk_fiscal_year")
+  pandemicPhase    String   @map("pandemic_phase")
+  isAcutePandemic  Boolean  @map("is_acute_pandemic")
+
+  performances DatasetHealthPerformance[]
+  workforce    DatasetWorkforce[]
+
+  @@map("dataset_date")
+}
+
+model DatasetHealthSystem {
+  systemId            Int    @id @map("system_id")
+  countryId           Int    @map("country_id")
+  systemCode          String @unique @map("system_code")
+  systemName          String @map("system_name")
+  areaType            String @map("area_type")
+  populationThousands Int    @map("population_thousands")
+  hospitalsCount      Int    @map("hospitals_count")
+
+  country      DatasetCountry             @relation(fields: [countryId], references: [countryId])
+  performances DatasetHealthPerformance[]
+  workforce    DatasetWorkforce[]
+
+  @@index([countryId])
+  @@map("dataset_health_system")
+}
+
+model DatasetHealthPerformance {
+  perfId                      Int   @id @map("perf_id")
+  systemId                    Int   @map("system_id")
+  countryId                   Int   @map("country_id")
+  dateId                      Int   @map("date_id")
+  bedsPer1000                 Float @map("beds_per_1000")
+  icuOccupancyPct             Float @map("icu_occupancy_pct")
+  ed4hrPct                    Float @map("ed_4hr_pct")
+  electiveWaitWeeks           Float @map("elective_wait_weeks")
+  excessMortalityPer100k      Float @map("excess_mortality_per_100k")
+  mortalityPer1000            Float @map("mortality_per_1000")
+  readmission30dPct           Float @map("readmission_30d_pct")
+  avgLengthOfStayDays         Float @map("avg_length_of_stay_days")
+  cardiovascularPrevalencePct Float @map("cardiovascular_prevalence_pct")
+  diabetesPrevalencePct       Float @map("diabetes_prevalence_pct")
+  cancerIncidencePer100k      Float @map("cancer_incidence_per_100k")
+  respiratoryIllnessPct       Float @map("respiratory_illness_pct")
+  healthSpendPerCapitaUsd     Float @map("health_spend_per_capita_usd")
+
+  system  DatasetHealthSystem @relation(fields: [systemId], references: [systemId])
+  country DatasetCountry      @relation(fields: [countryId], references: [countryId])
+  date    DatasetDate         @relation(fields: [dateId], references: [dateId])
+
+  @@index([countryId, dateId])
+  @@index([systemId, dateId])
+  @@map("dataset_health_performance")
+}
+
+model DatasetWorkforce {
+  workforceId             Int   @id @map("workforce_id")
+  systemId                Int   @map("system_id")
+  countryId               Int   @map("country_id")
+  dateId                  Int   @map("date_id")
+  surveyYear              Int   @map("survey_year")
+  doctorsPer1000          Float @map("doctors_per_1000")
+  nursesPer1000           Float @map("nurses_per_1000")
+  vacancyRatePct          Float @map("vacancy_rate_pct")
+  burnoutIndex            Float @map("burnout_index")
+  internationalRecruitPct Float @map("international_recruit_pct")
+
+  system  DatasetHealthSystem @relation(fields: [systemId], references: [systemId])
+  country DatasetCountry      @relation(fields: [countryId], references: [countryId])
+  date    DatasetDate         @relation(fields: [dateId], references: [dateId])
+
+  @@index([countryId, surveyYear])
+  @@index([systemId, surveyYear])
+  @@map("dataset_workforce")
+}

@@ -299,7 +299,11 @@ function getMedicines({ params }) {
   return medicines.filter((m) => `${m.genericName} ${m.brand ?? ''} ${m.strength}`.toLowerCase().includes(term));
 }
 
-function createMedicine({ body }) {
+function createMedicine({ body, token }) {
+  const user = users.find((u) => token === `mock:${u.email}`);
+  if (!user?.facilities.some((f) => ['facility_manager', 'stock_officer'].includes(f.role))) {
+    throw new ApiError('You are not allowed to do this.', 403);
+  }
   invalid(missing(body, ['genericName', 'strength', 'dosageForm', 'unit']));
   const same = (m) => ['genericName', 'brand', 'strength', 'dosageForm', 'unit']
     .every((k) => (m[k] ?? '').toLowerCase() === (body[k] ?? '').toLowerCase());

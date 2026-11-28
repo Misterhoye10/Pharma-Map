@@ -1,6 +1,7 @@
+import { can } from '../utils/permissions.js';
 import { api } from '../api/client.js';
 import { html, render } from '../utils/html.js';
-import { canDecideOrders, getFacility } from '../utils/session.js';
+import { getFacility } from '../utils/session.js';
 import { pageTitle, loading, errorBox } from '../components/ui.js';
 import { field, formMessage, onSubmit } from '../components/form.js';
 
@@ -28,7 +29,7 @@ const recommendation = (r) => html`
     </dl>
     <p class="mt-3 text-sm"><strong>Suggested to review: ${r.suggestedQuantity} ${r.unit}s.</strong> ${r.explanation}</p>
     ${r.openRequests > 0 && html`<p class="mt-1 text-sm font-medium text-warning">Open request already exists. Check below before adding another.</p>`}
-    ${canDecideOrders() && html`
+    ${can('procurement.decide') && html`
       <details class="mt-3">
         <summary class="cursor-pointer font-medium text-brand">Create request</summary>
         <form data-create="${r.medicineId}" class="mt-3 grid gap-3 md:grid-cols-3">
@@ -49,7 +50,7 @@ const order = (o) => html`
     ${o.note && html`<p class="text-sm break-words">Note: ${o.note}</p>`}
     ${['partially_received', 'received'].includes(o.status) && html`
       <a class="text-sm text-brand underline" href="#/inventory/new?medicineId=${encodeURIComponent(o.medicineId)}">Record the delivered batch in inventory</a>`}
-    ${canDecideOrders() && o.nextStatuses.length > 0 && html`
+    ${can('procurement.decide') && o.nextStatuses.length > 0 && html`
       <form data-order="${o.id}" class="mt-3 grid items-start gap-3 md:grid-cols-3">
         <div>
           <label for="st-${o.id}" class="mb-1 block text-sm font-medium">Decision</label>

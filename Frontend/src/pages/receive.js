@@ -1,6 +1,6 @@
 import { api } from '../api/client.js';
 import { html, render } from '../utils/html.js';
-import { canEditStock, getFacility } from '../utils/session.js';
+import { getFacility } from '../utils/session.js';
 import { pageTitle, loading, errorBox } from '../components/ui.js';
 import { field, formMessage, onSubmit } from '../components/form.js';
 
@@ -10,11 +10,6 @@ const tomorrow = () => new Date(Date.now() + 86_400_000).toLocaleDateString('en-
 export async function receivePage(el, params) {
   const facility = getFacility();
   const header = pageTitle('Receive stock', `Record a new batch at ${facility.name}`);
-
-  if (!canEditStock()) {
-    render(el, [header, html`<p class="card">Your role cannot record stock.</p>`]);
-    return;
-  }
 
   render(el, [header, loading()]);
   let medicines;

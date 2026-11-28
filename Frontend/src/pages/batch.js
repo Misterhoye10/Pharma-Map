@@ -1,6 +1,6 @@
+import { can } from '../utils/permissions.js';
 import { api } from '../api/client.js';
 import { html, render } from '../utils/html.js';
-import { canEditStock } from '../utils/session.js';
 import { pageTitle, loading, errorBox, statCard, statusBadge } from '../components/ui.js';
 import { field, formMessage, onSubmit } from '../components/form.js';
 import { TYPE_LABELS, dateTime, signed } from '../utils/format.js';
@@ -62,7 +62,7 @@ export async function batchPage(el, params, notice = '') {
     return;
   }
 
-  const editable = canEditStock();
+  const editable = can('stock.edit');
   render(el, [back, pageTitle(batch.medicineName, `Batch ${batch.batchNumber}`), html`
     <p role="status" class="mb-3 font-medium text-brand">${notice}</p>
     <p class="mb-3">${statusBadge(batch)}</p>

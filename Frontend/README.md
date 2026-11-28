@@ -1,4 +1,4 @@
-# Pharma Map frontend (Stage 2)
+# Pharma Map frontend (Stage 3)
 
 Needs Node.js 20.19+ or 22.12+.
 

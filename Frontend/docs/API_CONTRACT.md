@@ -50,3 +50,13 @@ Alert batches also carry `value` (quantity x unitCost, or null).
 
 Server rules the screens assume: reason required on every change; quantity never below 0; no receive, dispense
 or transfer on expired batches; `actor` comes from the token, never from the request body.
+
+## Stage 3 notes (proposed)
+Recommendations also carry: unit, reorderPoint, daysOfStock, nearExpiryQuantity, needsReview, openRequests.
+Consumption = dispensed units in the last 30 days / 30. null means insufficient data.
+Incoming = unreceived quantity on ordered and partially_received orders.
+PurchaseOrder: `{ id, facilityId, medicineId, medicineName, unit, quantity, receivedQuantity, supplier, status, expectedDate?, note, nextStatuses[] }` (one medicine per order in the MVP).
+PATCH body: `{ status, quantity? (on approval), receivedQuantity? (this delivery only), note? (required to reject or defer) }`
+Marking an order received does NOT create stock: staff record the batch with POST /inventory/batches.
+Discovery is public, also accepts `type=`, and returns no quantities. phone may be null. isStale = no update for 48 hours (confirm).
+Corrections (proposed, not built): transaction fields `correctsTransactionId`, `reviewStatus`.

@@ -21,4 +21,7 @@ export function getFacility() {
 export const setFacility = (id) => sessionStorage.setItem('facilityId', JSON.stringify(id));
 
 // Only decides what to SHOW. The backend must enforce the same rule.
+export const canDecideOrders = () => ['admin', 'facility_manager', 'procurement_officer'].includes(getFacility()?.role);
+
+// Only decides what to SHOW. The backend must enforce the same rule.
 export const canEditStock = () => ['admin', 'facility_manager', 'stock_officer'].includes(getFacility()?.role);

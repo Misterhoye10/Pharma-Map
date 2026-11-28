@@ -15,8 +15,8 @@ export function loginPage(el) {
         ${formMessage()}
       </form>
       ${import.meta.env.VITE_USE_MOCKS !== 'false' && html`
-        <p class="mt-4 text-sm text-slate-600">Demo accounts: stock@demo.test, manager@demo.test or
-          provider@demo.test. Password: demo1234</p>`}
+        <p class="mt-4 text-sm text-slate-600">Demo accounts: stock@demo.test, procurement@demo.test,
+          manager@demo.test or provider@demo.test. Password: demo1234</p>`}
     </div>`);
 
   onSubmit(el.querySelector('form'), async (values) => {

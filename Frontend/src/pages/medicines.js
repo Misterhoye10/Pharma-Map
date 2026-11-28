@@ -11,7 +11,7 @@ const row = (m) => html`
       <p class="text-sm text-slate-600">${m.brand || 'No brand'} · ${m.dosageForm} · unit: ${m.unit}</p>
     </div>
     ${canEditStock() && html`
-      <a class="text-sm font-medium text-brand underline" href="#/inventory?medicineId=${encodeURIComponent(m.id)}">Add batch</a>`}
+      <a class="text-sm font-medium text-brand underline" href="#/inventory/new?medicineId=${encodeURIComponent(m.id)}">Add batch</a>`}
   </li>`;
 
 export function medicinesPage(el) {

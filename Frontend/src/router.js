@@ -5,6 +5,8 @@ import { dashboardPage } from './pages/dashboard.js';
 import { loginPage } from './pages/login.js';
 import { medicinesPage } from './pages/medicines.js';
 import { inventoryPage } from './pages/inventory.js';
+import { receivePage } from './pages/receive.js';
+import { batchPage } from './pages/batch.js';
 import { placeholderPage } from './pages/placeholder.js';
 
 const routes = {
@@ -12,6 +14,8 @@ const routes = {
   '/dashboard': { page: dashboardPage },
   '/medicines': { page: medicinesPage },
   '/inventory': { page: inventoryPage },
+  '/inventory/new': { page: receivePage },
+  '/inventory/batch': { page: batchPage },
   '/procurement': { page: placeholderPage('Procurement review', 'Stage 3') },
   '/search': { page: placeholderPage('Find medicine', 'Stage 3'), public: true },
   '/appointments': { page: placeholderPage('Appointments', 'Stage 4') },

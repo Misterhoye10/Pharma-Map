@@ -36,7 +36,7 @@ export function renderHeader(path, onFacilityChange) {
       </div>
       <nav aria-label="Main" class="mt-2 flex flex-wrap gap-1">
         ${(user ? staffLinks : publicLinks).map(([link, label]) => html`
-          <a href="#${link}" ${link === path && html`aria-current="page"`}
+          <a href="#${link}" ${(path === link || path.startsWith(`${link}/`)) && html`aria-current="page"`}
              class="rounded-lg px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 aria-[current=page]:bg-brand aria-[current=page]:text-white">${label}</a>`)}
       </nav>
     </div>`);

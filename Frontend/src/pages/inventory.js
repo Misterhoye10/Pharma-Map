@@ -1,63 +1,74 @@
 import { api } from '../api/client.js';
 import { html, render } from '../utils/html.js';
 import { canEditStock, getFacility } from '../utils/session.js';
-import { pageTitle, loading, errorBox } from '../components/ui.js';
-import { field, formMessage, onSubmit } from '../components/form.js';
+import { pageTitle, loading, errorBox, statusBadge } from '../components/ui.js';
 
-// Tomorrow in the user's local time, as YYYY-MM-DD (the format date inputs use).
-const tomorrow = () => new Date(Date.now() + 86_400_000).toLocaleDateString('en-CA');
+const FILTERS = [
+  ['all', 'All batches', () => true],
+  ['30', 'Expiring within 30 days', (b) => b.status === 'available' && b.daysToExpiry <= 30],
+  ['60', 'Expiring within 60 days', (b) => b.status === 'available' && b.daysToExpiry <= 60],
+  ['90', 'Expiring within 90 days', (b) => b.status === 'available' && b.daysToExpiry <= 90],
+  ['expired', 'Expired', (b) => b.status === 'expired'],
+  ['depleted', 'Depleted', (b) => b.status === 'depleted'],
+];
 
-export async function inventoryPage(el, params) {
+const table = (rows) => html`
+  <div class="overflow-x-auto">
+    <table class="w-full text-left text-sm">
+      <thead class="border-b border-slate-200 text-slate-600">
+        <tr>${['Medicine', 'Batch', 'On hand', 'Usable', 'Expiry', 'Status'].map((h) => html`<th scope="col" class="p-2">${h}</th>`)}</tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        ${rows.map((b) => html`
+          <tr>
+            <th scope="row" class="p-2 font-medium">${b.medicineName}</th>
+            <td class="p-2"><a class="text-brand underline" href="#/inventory/batch?id=${encodeURIComponent(b.id)}">${b.batchNumber}</a></td>
+            <td class="p-2">${b.quantity}</td>
+            <td class="p-2">${b.usableQuantity}</td>
+            <td class="p-2 whitespace-nowrap">${b.expiryDate}</td>
+            <td class="p-2 whitespace-nowrap">${statusBadge(b)}</td>
+          </tr>`)}
+      </tbody>
+    </table>
+  </div>`;
+
+export async function inventoryPage(el) {
   const facility = getFacility();
-  const header = pageTitle('Receive stock', `Record a new batch at ${facility.name}. The inventory table comes in Stage 2.`);
-
-  if (!canEditStock()) {
-    render(el, [header, html`<p class="card">Your role cannot record stock.</p>`]);
-    return;
-  }
-
+  const header = pageTitle('Inventory', `Stock by batch at ${facility.name}, earliest expiry first`);
   render(el, [header, loading()]);
-  let medicines;
+
+  let batches;
   try {
-    medicines = await api.getMedicines();
+    batches = await api.getInventory(facility.facilityId);
   } catch (error) {
     render(el, [header, errorBox(error.message)]);
-    el.querySelector('[data-retry]').addEventListener('click', () => inventoryPage(el, params));
+    el.querySelector('[data-retry]').addEventListener('click', () => inventoryPage(el));
     return;
   }
 
   render(el, [header, html`
-    <form class="card max-w-lg space-y-3">
-      <div>
-        <label for="medicineId" class="mb-1 block text-sm font-medium">Medicine</label>
-        <select id="medicineId" name="medicineId" class="input" required>
-          <option value="">Choose a medicine</option>
-          ${medicines.map((m) => html`
-            <option value="${m.id}" ${m.id === params.get('medicineId') && html`selected`}>
-              ${m.genericName} ${m.strength} (${m.dosageForm}${m.brand ? `, ${m.brand}` : ''})</option>`)}
-        </select>
-        <p data-error="medicineId" class="mt-1 text-sm text-danger"></p>
-        <a href="#/medicines" class="text-sm text-brand underline">Not listed? Add it to the catalogue</a>
+    <div class="mb-4 flex flex-wrap items-end gap-3">
+      <div class="grow">
+        <label for="find" class="mb-1 block text-sm font-medium">Search medicine or batch</label>
+        <input id="find" type="search" class="input" />
       </div>
-      ${field('batchNumber', 'Batch number')}
-      ${field('quantity', 'Quantity received', { type: 'number', min: 1, step: 1 })}
-      ${field('expiryDate', 'Expiry date', { type: 'date', min: tomorrow() })}
-      ${field('unitCost', 'Unit cost (optional)', { type: 'number', min: 0, step: '0.01', required: false })}
-      <button type="submit" class="btn">Save batch</button>
-      ${formMessage()}
-    </form>`]);
+      <div>
+        <label for="filter" class="mb-1 block text-sm font-medium">Show</label>
+        <select id="filter" class="input">${FILTERS.map(([value, text]) => html`<option value="${value}">${text}</option>`)}</select>
+      </div>
+      ${canEditStock() && html`<a class="btn" href="#/inventory/new">Receive stock</a>`}
+    </div>
+    <section class="card" data-results aria-live="polite"></section>`]);
 
-  const form = el.querySelector('form');
-  onSubmit(form, async (values) => {
-    const batch = await api.createBatch({
-      facilityId: facility.facilityId,
-      medicineId: values.medicineId,
-      batchNumber: values.batchNumber.trim(),
-      quantity: Number(values.quantity), // form values are always text
-      expiryDate: values.expiryDate,
-      ...(values.unitCost !== '' && { unitCost: Number(values.unitCost) }),
-    });
-    form.reset();
-    return `Batch ${batch.batchNumber} saved. Check the dashboard.`;
-  });
+  const find = el.querySelector('#find');
+  const filter = el.querySelector('#filter');
+  function update() {
+    const term = find.value.trim().toLowerCase();
+    const [, , keep] = FILTERS.find(([value]) => value === filter.value);
+    const rows = batches.filter((b) => keep(b) && `${b.medicineName} ${b.batchNumber}`.toLowerCase().includes(term));
+    render(el.querySelector('[data-results]'), rows.length ? table(rows) : html`<p class="text-slate-500">No batches match.</p>`);
+  }
+  find.addEventListener('input', update);
+  filter.addEventListener('change', update);
+  update();
 }

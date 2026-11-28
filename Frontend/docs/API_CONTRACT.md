@@ -42,3 +42,11 @@ expiring: [{batchId,batchNumber,medicineName,quantity,expiryDate,daysToExpiry}],
 - Order status: pending, approved, rejected, deferred, ordered, partially_received, received
 - Appointment status: pending, confirmed, cancelled, completed, no_show
 - availability: in_stock, low_stock, out_of_stock, unconfirmed
+
+## Stage 2 shapes (proposed)
+Batch: `{ id, facilityId, medicineId, medicineName, unit, batchNumber, quantity, usableQuantity, expiryDate, daysToExpiry, status, unitCost? }`
+Transaction: `{ id, batchId, type, quantityDelta, reason, reference, actor, createdAt }`
+Alert batches also carry `value` (quantity x unitCost, or null).
+
+Server rules the screens assume: reason required on every change; quantity never below 0; no receive, dispense
+or transfer on expired batches; `actor` comes from the token, never from the request body.

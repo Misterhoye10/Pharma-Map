@@ -31,14 +31,26 @@ const batches = [
   { id: 'b5', facilityId: 'f2', medicineId: 'm2', batchNumber: 'DEMO-005', quantity: 90, expiryDate: daysFromNow(40) },
 ];
 
+// Demo unit costs (no currency agreed yet).
+const COSTS = { m1: 8, m2: 2, m3: 15 };
+batches.forEach((b) => { b.unitCost = COSTS[b.medicineId]; });
+
+// Stock history. Entries are only ever added, never edited or deleted.
+const transactions = batches.map((b) => ({
+  id: `t-${b.id}`, batchId: b.id, type: 'received', quantityDelta: b.quantity,
+  reason: 'Opening demo stock', reference: '', actor: 'Demo seed',
+  createdAt: new Date(Date.now() - 7 * 86_400_000).toISOString(),
+}));
+
 const daysLeft = (date) => Math.round((Date.parse(date) - Date.parse(daysFromNow(0))) / 86_400_000);
 
 // The REAL backend must do these calculations and checks. They live here only to imitate it.
 const label = (m) => `${m.genericName} ${m.strength}`;
 
 function getAlerts({ params }) {
-  const own = batches.filter((b) => b.facilityId === params.get('facilityId'));
-  const tracked = medicines.filter((m) => own.some((b) => b.medicineId === m.id));
+  const all = batches.filter((b) => b.facilityId === params.get('facilityId'));
+  const tracked = medicines.filter((m) => all.some((b) => b.medicineId === m.id));
+  const own = all.filter((b) => b.quantity > 0); // empty batches need no expiry alert
 
   const stock = tracked.map((m) => ({
     medicineId: m.id,
@@ -57,6 +69,7 @@ function getAlerts({ params }) {
     quantity: b.quantity,
     expiryDate: b.expiryDate,
     daysToExpiry: daysLeft(b.expiryDate),
+    value: b.unitCost === undefined ? null : b.quantity * b.unitCost,
   }));
 
   return {
@@ -75,10 +88,70 @@ function invalid(fields) {
 const missing = (body, names) =>
   Object.fromEntries(names.filter((n) => !String(body[n] ?? '').trim()).map((n) => [n, 'Required']));
 
+// A batch plus the fields the server works out for the screen.
+function describe(b) {
+  const m = medicines.find((item) => item.id === b.medicineId);
+  const days = daysLeft(b.expiryDate);
+  const status = b.quantity === 0 ? 'depleted' : days <= 0 ? 'expired' : 'available';
+  return { ...b, medicineName: label(m), unit: m.unit, daysToExpiry: days, status,
+    usableQuantity: status === 'available' ? b.quantity : 0 };
+}
+
+// Like a real server: work out who is asking from the token, then check their role.
+function requireStaff(token, facilityId, roles) {
+  const user = users.find((u) => token === `mock:${u.email}`);
+  if (!user) throw new ApiError('Please sign in again.', 401);
+  const member = user.facilities.find((f) => f.facilityId === facilityId);
+  if (!member || (roles && !roles.includes(member.role))) throw new ApiError('You are not allowed to do this.', 403);
+  return user;
+}
+const STOCK_ROLES = ['admin', 'facility_manager', 'stock_officer'];
+
+function getInventory({ params, token }) {
+  requireStaff(token, params.get('facilityId'));
+  return batches.filter((b) => b.facilityId === params.get('facilityId'))
+    .map(describe).sort((a, b) => a.expiryDate.localeCompare(b.expiryDate));
+}
+
+function findBatch(id) {
+  const batch = batches.find((b) => b.id === id);
+  if (!batch) throw new ApiError('Batch not found.', 404);
+  return batch;
+}
+
+function getBatch({ ids, token }) {
+  const batch = findBatch(ids[0]);
+  requireStaff(token, batch.facilityId);
+  return { ...describe(batch), transactions: transactions.filter((t) => t.batchId === batch.id).reverse() };
+}
+
+function createTransaction({ ids, body, token }) {
+  const batch = findBatch(ids[0]);
+  const user = requireStaff(token, batch.facilityId, STOCK_ROLES);
+  const { type, quantityDelta: delta } = body;
+  const expired = daysLeft(batch.expiryDate) <= 0;
+  const fields = missing(body, ['type', 'reason']);
+
+  if (type && !['received', 'dispensed', 'adjusted', 'damaged', 'expired', 'transferred'].includes(type)) fields.type = 'Unknown type';
+  else if (expired && ['received', 'dispensed', 'transferred'].includes(type)) fields.type = 'Not allowed: this batch has expired';
+  else if (!expired && type === 'expired') fields.type = 'This batch has not expired';
+
+  const wrongSign = type !== 'adjusted' && (type === 'received') !== (delta > 0);
+  if (!Number.isInteger(delta) || delta === 0 || wrongSign) fields.quantity = 'Enter a whole number above 0';
+  else if (batch.quantity + delta < 0) fields.quantity = `Only ${batch.quantity} in this batch`;
+  invalid(fields);
+
+  batch.quantity += delta;
+  const transaction = { id: crypto.randomUUID(), batchId: batch.id, type, quantityDelta: delta,
+    reason: body.reason, reference: body.reference ?? '', actor: user.name, createdAt: new Date().toISOString() };
+  transactions.push(transaction);
+  return { transaction, batch: describe(batch) };
+}
+
 function login({ body }) {
   const user = users.find((u) => u.email === String(body.email).trim().toLowerCase());
   if (!user || body.password !== DEMO_PASSWORD) throw new ApiError('Email or password is incorrect.', 401);
-  return { token: 'mock-token', user };
+  return { token: `mock:${user.email}`, user };
 }
 
 function getMedicines({ params }) {
@@ -96,7 +169,8 @@ function createMedicine({ body }) {
   return medicine;
 }
 
-function createBatch({ body }) {
+function createBatch({ body, token }) {
+  const user = requireStaff(token, body.facilityId, STOCK_ROLES);
   const fields = missing(body, ['facilityId', 'medicineId', 'batchNumber', 'quantity', 'expiryDate']);
   if (!fields.quantity && !(Number.isInteger(body.quantity) && body.quantity > 0)) fields.quantity = 'Enter a whole number above 0';
   if (!fields.expiryDate && !(daysLeft(body.expiryDate) > 0)) fields.expiryDate = 'Must be after today';
@@ -108,6 +182,8 @@ function createBatch({ body }) {
   invalid(fields);
   const batch = { ...body, id: crypto.randomUUID() };
   batches.push(batch);
+  transactions.push({ id: crypto.randomUUID(), batchId: batch.id, type: 'received', quantityDelta: batch.quantity,
+    reason: 'New batch received', reference: '', actor: user.name, createdAt: new Date().toISOString() });
   return batch;
 }
 
@@ -117,12 +193,22 @@ const routes = {
   'GET /medicines': getMedicines,
   'POST /medicines': createMedicine,
   'POST /inventory/batches': createBatch,
+  'GET /inventory': getInventory,
+  'GET /inventory/batches/:id': getBatch,
+  'POST /inventory/batches/:id/transactions': createTransaction,
 };
 
-export async function mockRequest(method, path, body) {
+function match(method, pathname) {
+  for (const [route, handler] of Object.entries(routes)) {
+    const found = `${method} ${pathname}`.match(new RegExp(`^${route.replace(':id', '([^/]+)')}$`));
+    if (found) return { handler, ids: found.slice(1).map(decodeURIComponent) };
+  }
+  throw new ApiError(`No mock for ${method} ${pathname}`, 404);
+}
+
+export async function mockRequest(method, path, body, token) {
   await new Promise((resolve) => setTimeout(resolve, 300)); // so loading states are visible
   const url = new URL(path, 'http://mock');
-  const handler = routes[`${method} ${url.pathname}`];
-  if (!handler) throw new ApiError(`No mock for ${method} ${url.pathname}`, 404);
-  return { data: structuredClone(handler({ params: url.searchParams, body })) };
+  const { handler, ids } = match(method, url.pathname);
+  return { data: structuredClone(handler({ params: url.searchParams, body, token, ids })) };
 }

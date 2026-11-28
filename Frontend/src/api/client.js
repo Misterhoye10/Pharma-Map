@@ -7,9 +7,9 @@ const USE_MOCKS = import.meta.env.VITE_USE_MOCKS !== 'false';
 const BASE_URL = import.meta.env.VITE_API_URL ?? '/api/v1';
 
 async function send(method, path, body) {
-  if (USE_MOCKS) return (await mockRequest(method, path, body)).data;
-
   const token = getToken();
+  if (USE_MOCKS) return (await mockRequest(method, path, body, token)).data;
+
   let response;
   try {
     response = await fetch(BASE_URL + path, {
@@ -53,4 +53,8 @@ export const api = {
   getMedicines: (search = '') => request('GET', `/medicines?${query({ search })}`),
   createMedicine: (medicine) => request('POST', '/medicines', medicine),
   createBatch: (batch) => request('POST', '/inventory/batches', batch),
+  getInventory: (facilityId) => request('GET', `/inventory?${query({ facilityId })}`),
+  getBatch: (id) => request('GET', `/inventory/batches/${encodeURIComponent(id)}`),
+  createTransaction: (batchId, transaction) =>
+    request('POST', `/inventory/batches/${encodeURIComponent(batchId)}/transactions`, transaction),
 };

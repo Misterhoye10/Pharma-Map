@@ -271,18 +271,21 @@ function distanceKm(a, b) {
 }
 
 function findFacilities({ params }) {
-  const medicine = medicines.find((m) => m.id === params.get('medicineId'));
-  if (!medicine) throw new ApiError('Medicine not found.', 404);
+  const medId = params.get('medicineId');
+  const medicine = medId ? medicines.find((m) => m.id === medId) : null;
+  if (medId && !medicine) throw new ApiError('Medicine not found.', 404);
   const here = params.has('lat') ? { lat: Number(params.get('lat')), lng: Number(params.get('lng')) } : null;
 
   return sites.filter((s) => !params.get('type') || s.type === params.get('type')).flatMap((s) => {
-    const mine = batches.filter((b) => b.facilityId === s.facilityId && b.medicineId === medicine.id).map(describe);
-    if (!mine.length) return [];
+    const mine = batches.filter((b) => b.facilityId === s.facilityId && (!medicine || b.medicineId === medicine.id)).map(describe);
+    if (medicine && !mine.length) return [];
     const usable = mine.reduce((sum, b) => sum + b.usableQuantity, 0);
     const isStale = s.hoursOld > 48;
+    const threshold = medicine ? medicine.minStock : 1;
     const availability = isStale ? 'unconfirmed' : usable === 0 ? 'out_of_stock'
-      : usable < medicine.minStock ? 'low_stock' : 'in_stock';
+      : usable < threshold ? 'low_stock' : 'in_stock';
     return [{ facilityId: s.facilityId, name: s.name, type: s.type, address: s.address, phone: null,
+      latitude: s.lat, longitude: s.lng,
       availability, isStale, lastUpdatedAt: new Date(Date.now() - s.hoursOld * 3_600_000).toISOString(),
       ...(here && { distanceKm: distanceKm(here, s) }) }];
   }).sort((a, b) => a.isStale - b.isStale || (a.distanceKm ?? 0) - (b.distanceKm ?? 0));

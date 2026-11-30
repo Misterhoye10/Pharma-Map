@@ -75,8 +75,8 @@ export function searchPage(el) {
   let resultRun = 0;
   let timer;
 
-  // Initialize Leaflet + OpenStreetMap centred on Nigeria / West Africa by default.
-  const map = L.map($('#pharma-map')).setView([7.8, 5.4], 6);
+  // Initialize Leaflet + OpenStreetMap with a global view before bounds fit returned facilities.
+  const map = L.map($('#pharma-map')).setView([20, 0], 2);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 18,
     attribution: '&copy; OpenStreetMap contributors',
